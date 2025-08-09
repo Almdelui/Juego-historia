@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reto Historia de España — Juego HTML</title>
+<meta name="description" content="Juego interactivo de Historia de España. Preguntas infinitas con puntuación y rachas. Funciona offline.">
+<style>
+  :root{
+    --bg:#0f1220; --panel:#151936; --text:#e9edf7; --muted:#9fa9c7;
+    --accent:#5fe3a1; --accent2:#8ea0ff; --bad:#ff7b7b; --ok:#ffd166;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 10% 0%,#0b0f1f,#0f1220 60%);
+       color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,'Helvetica Neue',Arial,sans-serif}
+  header{position:sticky;top:0;background:#0b0f1fcc;border-bottom:1px solid #1f2442;backdrop-filter:blur(6px);z-index:10}
+  .wrap{max-width:980px;margin:0 auto;padding:12px 16px;display:flex;gap:10px;align-items:center}
+  h1{margin:0;font-size:18px;font-weight:800;letter-spacing:.2px}
+  main{max-width:980px;margin:14px auto;padding:0 16px 40px}
+  .card{background:linear-gradient(180deg,#171b3d,#131737);border:1px solid #232a52;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 10px 28px rgba(0,0,0,.28)}
+  .row{display:flex;gap:14px;flex-wrap:wrap}
+  .col{flex:1 1 280px}
+  .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #2a3158;border-radius:999px;padding:6px 10px;background:#121737;color:var(--text)}
+  .muted{color:var(--muted)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #2a3158;border-radius:10px;background:#121737;color:var(--text);padding:10px 14px;cursor:pointer}
+  .btn:hover{border-color:#3a4487}
+  .btn.primary{background:linear-gradient(180deg,#1e3a4a,#172f3e);border-color:#2f6c63}
+  .btn.alt{background:linear-gradient(180deg,#2d2852,#231f44);border-color:#4b419b}
+  .score{font-variant-numeric:tabular-nums}
+  #qtext{font-size:22px;font-weight:800}
+  #options{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
+  .opt{border:1px solid #2c325a;border-radius:12px;padding:12px;cursor:pointer;background:#0f1430;text-align:left}
+  .opt.correct{border-color:#17cfa1;outline:2px solid #17cfa199}
+  .opt.wrong{border-color:#e56d6d;outline:2px solid #e56d6d66}
+  .tags{display:flex;gap:8px;flex-wrap:wrap}
+  .tag{padding:4px 8px;border:1px solid #2a3158;border-radius:8px}
+  .flex{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .grow{flex:1 1 auto}
+  .progress{height:10px;background:#0e1331;border:1px solid #283058;border-radius:999px;overflow:hidden}
+  .progress>div{height:100%;background:linear-gradient(90deg,#06d6a0,#59e6ff);width:0%}
+  details{background:#12173a;border:1px solid #2a2f55;border-radius:10px;padding:8px 12px}
+  .small{font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Reto Historia de España — Juego HTML</h1>
+    <div class="pill">Puntuación: <span id="pts" class="score">0</span></div>
+    <div class="pill">Racha: <span id="streak" class="score">0</span></div>
+    <button id="new" class="btn">Nueva pregunta</button>
+    <div class="grow"></div>
+    <div class="pill">Sesión: <span id="timer" class="score">30:00</span></div>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <div class="flex">
+      <div id="qtext" class="grow">Pulsa “Nueva pregunta” para empezar.</div>
+    </div>
+    <div id="options"></div>
+    <div class="flex" style="margin-top:10px">
+      <div class="tags">
+        <span class="tag" id="topic">—</span>
+        <span class="tag" id="type">—</span>
+        <span class="tag" id="difficulty">—</span>
+      </div>
+      <div class="grow"></div>
+      <button id="explainBtn" class="btn alt" disabled>Mostrar explicación</button>
+      <button id="skipBtn" class="btn">Saltar</button>
+    </div>
+    <div class="progress" style="margin-top:10px"><div id="bar"></div></div>
+    <details style="margin-top:10px" class="small">
+      <summary>Cómo usar</summary>
+      <ul>
+        <li>Funciona offline (archivo único). Descárgalo y ábrelo en tu navegador.</li>
+        <li>Racha sube la puntuación por acierto. Fallar resta 5 puntos y rompe racha.</li>
+        <li>Filtros para centrarte en una época o tipo concreto.</li>
+        <li>Se guardan tus mejores marcas en el dispositivo.</li>
+      </ul>
+    </details>
+  </section>
+
+  <section class="card">
+    <h3>Filtros (opcionales)</h3>
+    <div class="row">
+      <div class="col"><label>Época:
+        <select id="era">
+          <option value="all">Todas</option>
+          <option value="antigua">Antigua</option>
+          <option value="medieval">Medieval</option>
+          <option value="moderna">Moderna</option>
+          <option value="cont">Contemporánea</option>
+        </select></label>
+      </div>
+      <div class="col"><label>Tipo:
+        <select id="qkind">
+          <option value="any">Cualquiera</option>
+          <option value="fecha">Fecha exacta</option>
+          <option value="orden">Orden cronológico</option>
+          <option value="dinastia">Dinastía / monarca</option>
+          <option value="autor">Autor / obra</option>
+          <option value="lugar">Lugar del hecho</option>
+          <option value="tratado">Tratado / consecuencia</option>
+          <option value="vf">Verdadero / Falso</option>
+        </select></label>
+      </div>
+      <div class="col"><label>Dificultad:
+        <select id="level">
+          <option value="auto">Automática</option>
+          <option value="1">Fácil</option>
+          <option value="2">Media</option>
+          <option value="3">Difícil</option>
+        </select></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>Modo maratón</h3>
+    <p>Sesión larga de 1 hora. Al terminar, puedes continuar sin perder la puntuación ni la racha.</p>
+    <div class="flex">
+      <button id="marathon" class="btn primary">Empezar maratón (1h)</button>
+      <div class="grow"></div>
+      <div class="pill small">Mejor puntuación: <span id="best">0</span></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ===== Utilidades =====
+const $=s=>document.querySelector(s);
+const $$=s=>Array.from(document.querySelectorAll(s));
+const rand=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{const c=[...a];for(let i=c.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[c[i],c[j]]=[c[j],c[i]];}return c;};
+const fmt=t=>{const m=Math.floor(t/60),s=t%60;return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;};
+const store={get:(k,d=0)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d}},set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+
+// ===== Datos base =====
+const eventos=[
+  // Antigua
+  {id:"altamira",t:"Pinturas de Altamira",y:-14000,era:"antigua",l:"Cantabria"},
+  {id:"emerita",t:"Fundación de Emerita Augusta (Mérida)",y:-25,era:"antigua",l:"Lusitania"},
+  {id:"hisp_rom",t:"Conquista romana completada (Hispania)",y:-19,era:"antigua",l:"Hispania"},
+  {id:"711",t:"Batalla de Guadalete (inicio de Al-Ándalus)",y:711,era:"medieval",l:"Guadalete"},
+  {id:"covadonga",t:"Covadonga (Reino de Asturias)",y:722,era:"medieval",l:"Asturias"},
+  {id:"califato",t:"Califato de Córdoba",y:929,fin:1031,era:"medieval",l:"Córdoba"},
+  {id:"leon1188",t:"Cortes de León (1188)",y:1188,era:"medieval",l:"León"},
+  {id:"nava",t:"Navas de Tolosa",y:1212,era:"medieval",l:"Jaén"},
+  {id:"union1469",t:"Unión dinástica Castilla-Aragón",y:1469,era:"medieval",l:"Valladolid"},
+  {id:"granada",t:"Toma de Granada",y:1492,era:"medieval",l:"Granada"},
+  // Moderna
+  {id:"america",t:"Llegada a América",y:1492,era:"moderna",l:"Caribe"},
+  {id:"comuneros",t:"Comunidades de Castilla",y:1520,fin:1522,era:"moderna",l:"Castilla"},
+  {id:"sanquintin",t:"Batalla de San Quintín",y:1557,era:"moderna",l:"Francia"},
+  {id:"lepanto",t:"Batalla de Lepanto",y:1571,era:"moderna",l:"Golfo de Patras"},
+  {id:"armada",t:"Armada Invencible",y:1588,era:"moderna",l:"Canal de la Mancha"},
+  {id:"rocroi",t:"Derrota en Rocroi",y:1643,era:"moderna",l:"Francia"},
+  {id:"utrecht",t:"Tratado de Utrecht",y:1713,era:"moderna",l:"Países Bajos"},
+  {id:"borbones",t:"Llegada de los Borbones (Felipe V)",y:1700,era:"moderna",l:"Madrid"},
+  {id:"ilustracion",t:"Reformas ilustradas de Carlos III",y:1759,fin:1788,era:"moderna",l:"Madrid"},
+  // Contemporánea
+  {id:"indep",t:"Guerra de la Independencia",y:1808,fin:1814,era:"cont",l:"España"},
+  {id:"cadiz1812",t:"Constitución de Cádiz",y:1812,era:"cont",l:"Cádiz"},
+  {id:"sexenio",t:"Sexenio Democrático",y:1868,fin:1874,era:"cont",l:"España"},
+  {id:"restauracion",t:"Restauración borbónica",y:1874,fin:1931,era:"cont",l:"España"},
+  {id:"1898",t:"Pérdida de Cuba, Puerto Rico y Filipinas",y:1898,era:"cont",l:"París"},
+  {id:"rep2",t:"Proclamación de la Segunda República",y:1931,era:"cont",l:"Madrid"},
+  {id:"gce",t:"Guerra Civil Española",y:1936,fin:1939,era:"cont",l:"España"},
+  {id:"franco",t:"Dictadura de Franco",y:1939,fin:1975,era:"cont",l:"España"},
+  {id:"transicion",t:"Transición democrática",y:1975,fin:1978,era:"cont",l:"España"},
+  {id:"constit78",t:"Constitución de 1978",y:1978,era:"cont",l:"Madrid"},
+  {id:"cee",t:"Entrada en la CEE/UE",y:1986,era:"cont",l:"Europa"},
+  {id:"expo92",t:"Expo de Sevilla",y:1992,era:"cont",l:"Sevilla"},
+  {id:"jjoo92",t:"JJ. OO. Barcelona",y:1992,era:"cont",l:"Barcelona"}
+];
+const monarcas=[
+  {n:"Carlos I",din:"Habsburgo",y:1516,fin:1556},
+  {n:"Felipe II",din:"Habsburgo",y:1556,fin:1598},
+  {n:"Felipe III",din:"Habsburgo",y:1598,fin:1621},
+  {n:"Felipe IV",din:"Habsburgo",y:1621,fin:1665},
+  {n:"Carlos II",din:"Habsburgo",y:1665,fin:1700},
+  {n:"Felipe V",din:"Borbón",y:1700,fin:1746},
+  {n:"Fernando VI",din:"Borbón",y:1746,fin:1759},
+  {n:"Carlos III",din:"Borbón",y:1759,fin:1788},
+  {n:"Carlos IV",din:"Borbón",y:1788,fin:1808},
+  {n:"Fernando VII",din:"Borbón",y:1808,fin:1833},
+  {n:"Isabel II",din:"Borbón",y:1833,fin:1868},
+  {n:"Amadeo I",din:"Saboya",y:1870,fin:1873},
+  {n:"Alfonso XII",din:"Borbón",y:1874,fin:1885},
+  {n:"Alfonso XIII",din:"Borbón",y:1886,fin:1931},
+  {n:"Juan Carlos I",din:"Borbón",y:1975,fin:2014},
+  {n:"Felipe VI",din:"Borbón",y:2014}
+];
+const autores=[
+  {a:"Miguel de Cervantes",obra:"Don Quijote de la Mancha",y:1605},
+  {a:"Lope de Vega",obra:"Fuenteovejuna",y:1619},
+  {a:"Calderón de la Barca",obra:"La vida es sueño",y:1635},
+  {a:"Benito Pérez Galdós",obra:"Episodios nacionales",y:1873},
+  {a:"Federico García Lorca",obra:"Bodas de sangre",y:1933},
+  {a:"Antonio Machado",obra:"Campos de Castilla",y:1912},
+  {a:"Camilo José Cela",obra:"La colmena",y:1951},
+  {a:"Luis Buñuel",obra:"Un perro andaluz",y:1929},
+  {a:"Pablo Picasso",obra:"Guernica",y:1937},
+  {a:"Diego Velázquez",obra:"Las Meninas",y:1656},
+  {a:"Francisco de Goya",obra:"El 3 de mayo de 1808",y:1814},
+  {a:"Salvador Dalí",obra:"La persistencia de la memoria",y:1931}
+];
+const tratados=[
+  {t:"Tratado de Tordesillas",y:1494,ef:"Reparto del Atlántico entre Castilla y Portugal"},
+  {t:"Paz de Cateau-Cambrésis",y:1559,ef:"Fin de guerras italianas, hegemonía hispana"},
+  {t:"Paz de Westfalia",y:1648,ef:"Fin de la Guerra de los Treinta Años"},
+  {t:"Tratado de los Pirineos",y:1659,ef:"Cesión de Rosellón y Cerdaña a Francia"},
+  {t:"Tratado de Utrecht",y:1713,ef:"Fin de la Guerra de Sucesión; cesiones europeas"}
+];
+const eras={antigua:"Antigua",medieval:"Medieval",moderna:"Moderna",cont:"Contemporánea"};
+
+// ===== Estado =====
+let puntos=0,racha=0,tiempo=30*60,tick=null,ultimoExplic="";
+
+// ===== Temporizador =====
+function setTimer(sec){
+  clearInterval(tick);
+  tiempo=sec; $('#timer').textContent=fmt(tiempo);
+  tick=setInterval(()=>{
+    if(tiempo<=0){ clearInterval(tick); if(puntos>store.get('best',0)){store.set('best',puntos); $('#best').textContent=puntos;} alert('Fin de sesión. Puedes seguir jugando.'); }
+    else { tiempo--; $('#timer').textContent=fmt(tiempo); }
+  },1000);
+}
+$('#best').textContent = store.get('best',0);
+setTimer(30*60);
+
+// ===== Utilidades juego =====
+function setProgress(x){ $('#bar').style.width=`${x}%`; }
+function updateHUD(topic,type,diff){ $('#topic').textContent=topic; $('#type').textContent=type; $('#difficulty').textContent=["","Fácil","Media","Difícil"][diff]||"Auto"; }
+function pickByEra(list){ const e=$('#era').value; return e==='all'?list:list.filter(x=>x.era===e); }
+
+// ===== Generadores de preguntas =====
+function genFecha(){
+  const pool=pickByEra(eventos); const e=rand(pool);
+  const correcto=e.y; const dif=$('#level').value==="auto"?(Math.random()<.34?1:(Math.random()<.5?2:3)):parseInt($('#level').value);
+  const delta = dif===1?[2,5]:dif===2?[5,15]:[15,40];
+  const opts=new Set([correcto]);
+  while(opts.size<4){ const d=(Math.random()<.5?1:-1)*(Math.floor(Math.random()*(delta[1]-delta[0]+1))+delta[0]); opts.add(correcto+d); }
+  const opciones=shuffle([...opts]).map(y=>({k:String(y<0?`${-y} a. C.`:y),v:y}));
+  const texto=`¿En qué año ocurrió: <b>${e.t}</b>?`;
+  const exp=e.fin?`Periodo aproximado ${e.y}–${e.fin}.`:`Acontecimiento fechado en ${correcto}.`;
+  return {texto,opciones,correcta:correcto,exp,topic:`${eras[e.era]} — Fechas`,type:"Fecha exacta",diff:dif};
+}
+
+function genOrden(){
+  const pool=shuffle(pickByEra(eventos)).slice(0,3).sort((a,b)=>a.y-b.y);
+  const texto=`Coloca en orden cronológico (antiguo → reciente):`;
+  const opciones=shuffle([
+    pool.map(e=>e.t),
+    [pool[0].t,pool[2].t,pool[1].t],
+    [pool[1].t,pool[0].t,pool[2].t],
+    [pool[2].t,pool[1].t,pool[0].t]
+  ]).map(arr=>({k:arr.join(" • "),v:arr}));
+  const correcta=pool.map(e=>e.t).join(" • ");
+  const exp=`Años: ${pool.map(e=>`${e.t} (${e.y<0?`${-e.y} a. C.`:e.y})`).join(" → ")}.`;
+  return {texto,opciones,correcta,exp,topic:"Cronología",type:"Orden cronológico",diff:2};
+}
+
+function genDinastia(){
+  const m=rand(monarcas);
+  const distr=shuffle(monarcas.filter(x=>x.din!==m.din).slice(0,3).map(x=>x.din));
+  const set=shuffle([m.din,...distr]);
+  const texto=`¿De qué dinastía fue <b>${m.n}</b>?`;
+  const exp=`${m.n}: reinado ${m.y}–${m.fin||"…"}, dinastía ${m.din}.`;
+  return {texto,opciones:set.map(x=>({k:x,v:x})),correcta:m.din,exp,topic:"Monarquía",type:"Dinastía / monarca",diff:1};
+}
+
+function genAutor(){
+  const pool=Math.random()<0.5?autores:autores.slice(0,6); // mezcla literatura y pintura/cine
+  const e=rand(pool);
+  const otros=shuffle(pool.filter(x=>x.a!==e.a).map(x=>x.a)).slice(0,3);
+  const opciones=shuffle([e.a,...otros]).map(x=>({k:x,v:x}));
+  const texto=`¿Quién es el autor de <b>${e.obra}</b>?`;
+  const exp=`${e.a}, obra de ${e.y}.`;
+  return {texto,opciones,correcta:e.a,exp,topic:"Cultura",type:"Autor / obra",diff:1};
+}
+
+function genLugar(){
+  const e=rand(pickByEra(eventos));
+  const distr=shuffle(eventos.filter(x=>x.l && x.l!==e.l).map(x=>x.l));
+  const opciones=shuffle([e.l,...distr.slice(0,3)]).map(x=>({k:x,v:x}));
+  const texto=`¿Dónde situarías <b>${e.t}</b>?`;
+  const exp=`Lugar principal: ${e.l}.`;
+  return {texto,opciones,correcta:e.l,exp,topic:"Geografía histórica",type:"Lugar del hecho",diff:2};
+}
+
+function genTratado(){
+  const t=rand(tratados);
+  const distr=shuffle(tratados.filter(x=>x.t!==t.t).map(x=>x.ef)).slice(0,3);
+  const opciones=shuffle([t.ef,...distr]).map(x=>({k:x,v:x}));
+  const texto=`¿Qué consecuencia se asocia al <b>${t.t}</b> (${t.y})?`;
+  const exp=t.ef;
+  return {texto,opciones,correcta:t.ef,exp,topic:"Diplomacia",type:"Tratado / consecuencia",diff:2};
+}
+
+function genVF(){
+  // Afirmaciones generadas a partir de eventos/monarcas
+  if(Math.random()<0.5){
+    const e=rand(eventos);
+    const isTrue=Math.random()<0.5;
+    let texto, correcta, exp;
+    if(isTrue){
+      texto=`Verdadero o falso: «${e.t} ocurrió en ${e.y<0?`${-e.y} a. C.`:e.y}».`;
+      correcta="Verdadero"; exp="Es la fecha considerada canónica o aproximada.";
+    }else{
+      const delta=rand([2,3,5,10,20,30,40]);
+      const falso=e.y+(Math.random()<0.5?-delta:delta);
+      texto=`Verdadero o falso: «${e.t} ocurrió en ${falso<0?`${-falso} a. C.`:falso}».`;
+      correcta="Falso"; exp=`Fecha correcta: ${e.y<0?`${-e.y} a. C.`:e.y}.`;
+    }
+    const opciones=[{k:"Verdadero",v:"Verdadero"},{k:"Falso",v:"Falso"}];
+    return {texto,opciones,correcta,exp,topic:"Validación rápida",type:"Verdadero / Falso",diff:1};
+  }else{
+    const m=rand(monarcas);
+    const falsoDin = rand(["Borbón","Habsburgo","Saboya","Austria"]);
+    const correcta = "Verdadero";
+    const isTrue = Math.random()<0.5;
+    const texto = isTrue
+      ? `Verdadero o falso: «${m.n} perteneció a la dinastía ${m.din}».`
+      : `Verdadero o falso: «${m.n} perteneció a la dinastía ${falsoDin}».`;
+    const corr = isTrue ? "Verdadero" : "Falso";
+    const exp = `${m.n}: dinastía ${m.din}.`;
+    const opciones=[{k:"Verdadero",v:"Verdadero"},{k:"Falso",v:"Falso"}];
+    return {texto,opciones,correcta:corr,exp,topic:"Monarquía",type:"Verdadero / Falso",diff:1};
+  }
+}
+
+const generators={fecha:genFecha,orden:genOrden,dinastia:genDinastia,autor:genAutor,lugar:genLugar,tratado:genTratado,vf:genVF};
+
+// ===== Lógica de UI =====
+let ultimoCorrecto=null;
+function nuevaPregunta(){
+  $('#explainBtn').disabled=true;
+  $('#options').innerHTML='';
+  setProgress(0);
+  const pick=$('#qkind').value==="any"?rand(Object.keys(generators)):$('#qkind').value;
+  const g=generators[pick]();
+  $('#qtext').innerHTML=g.texto;
+  updateHUD(g.topic,g.type,g.diff||2);
+  ultimoExplic=g.exp||''; ultimoCorrecto=g.correcta;
+  g.opciones.forEach(o=>{
+    const div=document.createElement('button');
+    div.className='opt'; div.innerHTML=o.k;
+    div.addEventListener('click',()=>resolver(o.v,g.correcta,div));
+    $('#options').appendChild(div);
+  });
+  let p=0; const id=setInterval(()=>{ p+=3; setProgress(Math.min(100,p)); if(p>=100) clearInterval(id); },30);
+}
+
+function resolver(v,correcta,el){
+  const opts=$$('.opt'); opts.forEach(b=>b.disabled=true);
+  const isCorrect = Array.isArray(correcta) ? v.join(" • ")===correcta : v===correcta;
+  if(isCorrect){ el.classList.add('correct'); racha++; const gain=10+Math.min(20,racha*2); puntos+=gain; }
+  else{ el.classList.add('wrong'); racha=0; puntos=Math.max(0,puntos-5); }
+  $('#pts').textContent=puntos; $('#streak').textContent=racha;
+  opts.forEach(b=>{ if(b.innerText.trim()===(Array.isArray(correcta)?correcta:correcta.toString())) b.classList.add('correct'); });
+  $('#explainBtn').disabled=false;
+  if(puntos>store.get('best',0)){ store.set('best',puntos); $('#best').textContent=puntos; }
+}
+
+$('#new').addEventListener('click',nuevaPregunta);
+$('#skipBtn').addEventListener('click',nuevaPregunta);
+$('#explainBtn').addEventListener('click',()=>{ if(ultimoExplic) alert(ultimoExplic); });
+$('#marathon').addEventListener('click',()=> setTimer(60*60));
+
+// inicio
+nuevaPregunta();
+</script>
+</body>
+</html>
